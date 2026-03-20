@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>日语五十音图</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  min-height: 100vh;
+  padding: 12px;
+  color: #333;
+}
+.container { max-width: 900px; margin: 0 auto; }
+h1 {
+  text-align: center;
+  color: #fff;
+  font-size: 1.6em;
+  margin-bottom: 10px;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+
+/* 控制栏 */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+.controls button, .controls select {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 20px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: rgba(255,255,255,0.9);
+  color: #555;
+}
+.controls button.active {
+  background: #ff6b6b;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(255,107,107,0.4);
+}
+.controls button:hover { transform: scale(1.05); }
+.controls select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: rgba(255,255,255,0.9) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M0 0l6 8 6-8z' fill='%23555'/%3E%3C/svg%3E") no-repeat right 12px center;
+  padding-right: 32px;
+}
+
+/* 音图表格 */
+.chart {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-bottom: 16px;
+}
+@media (min-width: 600px) {
+  .chart { gap: 8px; }
+}
+
+.kana-card {
+  background: rgba(255,255,255,0.95);
+  border-radius: 10px;
+  padding: 8px 4px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+  position: relative;
+  min-height: 70px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.kana-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+}
+.kana-card:active {
+  transform: scale(0.95);
+  background: #fff3cd;
+}
+.kana-card.playing {
+  background: #d4edda;
+  box-shadow: 0 0 12px rgba(40,167,69,0.4);
+}
+.kana-card .main-char {
+  font-size: 1.8em;
+  font-weight: bold;
+  line-height: 1.2;
+  color: #2d3436;
+}
+.kana-card .sub-char {
+  font-size: 0.85em;
+  color: #888;
+  margin-top: 2px;
+}
+.kana-card .romaji {
+  font-size: 0.75em;
+  color: #aaa;
+  margin-top: 2px;
+}
+.kana-card.empty {
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+}
+
+/* 行标签 */
+.row-label {
+  grid-column: 1 / -1;
+  text-align: left;
+  color: #fff;
+  font-size: 0.9em;
+  font-weight: bold;
+  padding: 6px 4px 2px;
+  opacity: 0.9;
+}
+
+/* 底部提示 */
+.tip {
+  text-align: center;
+  color: rgba(255,255,255,0.7);
+  font-size: 0.8em;
+  padding: 10px 0 20px;
+}
+
+/* 语音状态 */
+.voice-status {
+  text-align: center;
+  color: rgba(255,255,255,0.8);
+  font-size: 0.8em;
+  margin-bottom: 8px;
+}
+
+/* 自动播放控制 */
+.auto-play-bar {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.auto-play-bar button {
+  padding: 8px 20px;
+  border: none;
+  border-radius: 20px;
+  font-size: 14px;
+  cursor: pointer;
+  background: rgba(255,255,255,0.9);
+  color: #555;
+  transition: all 0.2s;
+}
+.auto-play-bar button.playing-auto {
+  background: #28a745;
+  color: #fff;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>日语五十音图</h1>
+
+  <div class="controls">
+    <button id="btnHiragana" class="active" onclick="switchType('hiragana')">平假名</button>
+    <button id="btnKatakana" onclick="switchType('katakana')">片假名</button>
+    <button id="btnDakuten" onclick="switchType('dakuten')">浊音/半浊音</button>
+    <button id="btnYoon" onclick="switchType('yoon')">拗音</button>
+  </div>
+
+  <div class="controls">
+    <select id="voiceSelect" onchange="switchVoice(this.value)">
+      <option value="google_female">Google 女声</option>
+      <option value="google_male">Google 男声</option>
+    </select>
+    <button id="btnSpeed" onclick="toggleSpeed()">语速: 正常</button>
+  </div>
+
+  <div class="voice-status" id="voiceStatus">点击假名即可在线发音</div>
+
+  <div class="auto-play-bar">
+    <button id="btnAutoPlay" onclick="toggleAutoPlay()">▶ 自动朗读</button>
+  </div>
+
+  <div class="chart" id="chart"></div>
+
+  <p class="tip">点击假名在线发音 | 支持切换语音源和语速</p>
+</div>
+
+<script>
+// 全局音频元素（复用，避免手机限制）
+let globalAudio = null;
+
+// 五十音数据
+const gojuon = {
+  hiragana: [
+    { row: 'あ行', chars: [
+      { main: 'あ', romaji: 'a' }, { main: 'い', romaji: 'i' }, { main: 'う', romaji: 'u' }, { main: 'え', romaji: 'e' }, { main: 'お', romaji: 'o' }
+    ]},
+    { row: 'か行', chars: [
+      { main: 'か', romaji: 'ka' }, { main: 'き', romaji: 'ki' }, { main: 'く', romaji: 'ku' }, { main: 'け', romaji: 'ke' }, { main: 'こ', romaji: 'ko' }
+    ]},
+    { row: 'さ行', chars: [
+      { main: 'さ', romaji: 'sa' }, { main: 'し', romaji: 'shi' }, { main: 'す', romaji: 'su' }, { main: 'せ', romaji: 'se' }, { main: 'そ', romaji: 'so' }
+    ]},
+    { row: 'た行', chars: [
+      { main: 'た', romaji: 'ta' }, { main: 'ち', romaji: 'chi' }, { main: 'つ', romaji: 'tsu' }, { main: 'て', romaji: 'te' }, { main: 'と', romaji: 'to' }
+    ]},
+    { row: 'な行', chars: [
+      { main: 'な', romaji: 'na' }, { main: 'に', romaji: 'ni' }, { main: 'ぬ', romaji: 'nu' }, { main: 'ね', romaji: 'ne' }, { main: 'の', romaji: 'no' }
+    ]},
+    { row: 'は行', chars: [
+      { main: 'は', romaji: 'ha' }, { main: 'ひ', romaji: 'hi' }, { main: 'ふ', romaji: 'fu' }, { main: 'へ', romaji: 'he' }, { main: 'ほ', romaji: 'ho' }
+    ]},
+    { row: 'ま行', chars: [
+      { main: 'ま', romaji: 'ma' }, { main: 'み', romaji: 'mi' }, { main: 'む', romaji: 'mu' }, { main: 'め', romaji: 'me' }, { main: 'も', romaji: 'mo' }
+    ]},
+    { row: 'や行', chars: [
+      { main: 'や', romaji: 'ya' }, { main: '', romaji: '' }, { main: 'ゆ', romaji: 'yu' }, { main: '', romaji: '' }, { main: 'よ', romaji: 'yo' }
+    ]},
+    { row: 'ら行', chars: [
+      { main: 'ら', romaji: 'ra' }, { main: 'り', romaji: 'ri' }, { main: 'る', romaji: 'ru' }, { main: 'れ', romaji: 're' }, { main: 'ろ', romaji: 'ro' }
+    ]},
+    { row: 'わ行', chars: [
+      { main: 'わ', romaji: 'wa' }, { main: '', romaji: '' }, { main: '', romaji: '' }, { main: '', romaji: '' }, { main: 'を', romaji: 'wo' }
+    ]},
+    { row: '撥音', chars: [
+      { main: 'ん', romaji: 'n' }, { main: '', romaji: '' }, { main: '', romaji: '' }, { main: '', romaji: '' }, { main: '', romaji: '' }
+    ]}
+  ],
+  katakana: [
+    { row: 'ア行', chars: [
+      { main: 'ア', romaji: 'a' }, { main: 'イ', romaji: 'i' }, { main: 'ウ', romaji: 'u' }, { main: 'エ', romaji: 'e' }, { main: 'オ', romaji: 'o' }
+    ]},
+    { row: 'カ行', chars: [
+      { main: 'カ', romaji: 'ka' }, { main: 'キ', romaji: 'ki' }, { main: 'ク', romaji: 'ku' }, { main: 'ケ', romaji: 'ke' }, { main: 'コ', romaji: 'ko' }
+    ]},
+    { row: 'サ行', chars: [
+      { main: 'サ', romaji: 'sa' }, { main: 'シ', romaji: 'shi' }, { main: 'ス', romaji: 'su' }, { main: 'セ', romaji: 'se' }, { main: 'ソ', romaji: 'so' }
+    ]},
+    { row: 'タ行', chars: [
+      { main: 'タ', romaji: 'ta' }, { main: 'チ', romaji: 'chi' }, { main: 'ツ', romaji: 'tsu' }, { main: 'テ', romaji: 'te' }, { main: 'ト', romaji: 'to' }
+    ]},
+    { row: 'ナ行', chars: [
+      { main: 'ナ', romaji: 'na' }, { main: 'ニ', romaji: 'ni' }, { main: 'ヌ', romaji: 'nu' }, { main: 'ネ', romaji: 'ne' }, { main: 'ノ', romaji: 'no' }
+    ]},
+    { row: 'ハ行', chars: [
+      { main: 'ハ', romaji: 'ha' }, { main: 'ヒ', romaji: 'hi' }, { main: 'フ', romaji: 'fu' }, { main: 'ヘ', romaji: 'he' }, { main: 'ホ', romaji: 'ho' }
+    ]},
+    { row: 'マ行', chars: [
+      { main: 'マ', romaji: 'ma' }, { main: 'ミ', romaji: 'mi' }, { main: 'ム', romaji: 'mu' }, { main: 'メ', romaji: 'me' }, { main: 'モ', romaji: 'mo' }
+    ]},
+    { row: 'ヤ行', chars: [
+      { main: 'ヤ', romaji: 'ya' }, { main: '', romaji: '' }, { main: 'ユ', romaji: 'yu' }, { main: '', romaji: '' }, { main: 'ヨ', romaji: 'yo' }
+    ]},
+    { row: 'ラ行', chars: [
+      { main: 'ラ', romaji: 'ra' }, { main: 'リ', romaji: 'ri' }, { main: 'ル', romaji: 'ru' }, { main: 'レ', romaji: 're' }, { main: 'ロ', romaji: 'ro' }
+    ]},
+    { row: 'ワ行', chars: [
+      { main: 'ワ', romaji: 'wa' }, { main: '', romaji: '' }, { main: '', romaji: '' }, { main: '', romaji: '' }, { main: 'ヲ', romaji: 'wo' }
+    ]},
+    { row: '撥音', chars: [
+      { main: 'ン', romaji: 'n' }, { main: '', romaji: '' }, { main: '', romaji: '' }, { main: '', romaji: '' }, { main: '', romaji: '' }
+    ]}
+  ],
+  dakuten: [
+    { row: 'が行 (浊音)', chars: [
+      { main: 'が', sub: 'ガ', romaji: 'ga' }, { main: 'ぎ', sub: 'ギ', romaji: 'gi' }, { main: 'ぐ', sub: 'グ', romaji: 'gu' }, { main: 'げ', sub: 'ゲ', romaji: 'ge' }, { main: 'ご', sub: 'ゴ', romaji: 'go' }
+    ]},
+    { row: 'ざ行 (浊音)', chars: [
+      { main: 'ざ', sub: 'ザ', romaji: 'za' }, { main: 'じ', sub: 'ジ', romaji: 'ji' }, { main: 'ず', sub: 'ズ', romaji: 'zu' }, { main: 'ぜ', sub: 'ゼ', romaji: 'ze' }, { main: 'ぞ', sub: 'ゾ', romaji: 'zo' }
+    ]},
+    { row: 'だ行 (浊音)', chars: [
+      { main: 'だ', sub: 'ダ', romaji: 'da' }, { main: 'ぢ', sub: 'ヂ', romaji: 'di' }, { main: 'づ', sub: 'ヅ', romaji: 'du' }, { main: 'で', sub: 'デ', romaji: 'de' }, { main: 'ど', sub: 'ド', romaji: 'do' }
+    ]},
+    { row: 'ば行 (浊音)', chars: [
+      { main: 'ば', sub: 'バ', romaji: 'ba' }, { main: 'び', sub: 'ビ', romaji: 'bi' }, { main: 'ぶ', sub: 'ブ', romaji: 'bu' }, { main: 'べ', sub: 'ベ', romaji: 'be' }, { main: 'ぼ', sub: 'ボ', romaji: 'bo' }
+    ]},
+    { row: 'ぱ行 (半浊音)', chars: [
+      { main: 'ぱ', sub: 'パ', romaji: 'pa' }, { main: 'ぴ', sub: 'ピ', romaji: 'pi' }, { main: 'ぷ', sub: 'プ', romaji: 'pu' }, { main: 'ぺ', sub: 'ペ', romaji: 'pe' }, { main: 'ぽ', sub: 'ポ', romaji: 'po' }
+    ]}
+  ],
+  yoon: [
+    { row: 'きゃ行', chars: [
+      { main: 'きゃ', sub: 'キャ', romaji: 'kya' }, { main: 'きゅ', sub: 'キュ', romaji: 'kyu' }, { main: 'きょ', sub: 'キョ', romaji: 'kyo' }, { main: '', romaji: '' }, { main: '', romaji: '' }
+    ]},
+    { row: 'しゃ行', chars: [
+      { main: 'しゃ', sub: 'シャ', romaji: 'sha' }, { main: 'しゅ', sub: 'シュ', romaji: 'shu' }, { main: 'しょ', sub: 'ショ', romaji: 'sho' }, { main: '', romaji: '' }, { main: '', romaji: '' }
+    ]},
+    { row: 'ちゃ行', chars: [
+      { main: 'ちゃ', sub: 'チャ', romaji: 'cha' }, { main: 'ちゅ', sub: 'チュ', romaji: 'chu' }, { main: 'ちょ', sub: 'チョ', romaji: 'cho' }, { main: '', romaji: '' }, { main: '', romaji: '' }
+    ]},
+    { row: 'にゃ行', chars: [
+      { main: 'にゃ', sub: 'ニャ', romaji: 'nya' }, { main: 'にゅ', sub: 'ニュ', romaji: 'nyu' }, { main: 'にょ', sub: 'ニョ', romaji: 'nyo' }, { main: '', romaji: '' }, { main: '', romaji: '' }
+    ]},
+    { row: 'ひゃ行', chars: [
+      { main: 'ひゃ', sub: 'ヒャ', romaji: 'hya' }, { main: 'ひゅ', sub: 'ヒュ', romaji: 'hyu' }, { main: 'ひょ', sub: 'ヒョ', romaji: 'hyo' }, { main: '', romaji: '' }, { main: '', romaji: '' }
+    ]},
+    { row: 'みゃ行', chars: [
+      { main: 'みゃ', sub: 'ミャ', romaji: 'mya' }, { main: 'みゅ', sub: 'ミュ', romaji: 'myu' }, { main: 'みょ', sub: 'ミョ', romaji: 'myo' }, { main: '', romaji: '' }, { main: '', romaji: '' }
+    ]},
+    { row: 'りゃ行', chars: [
+      { main: 'りゃ', sub: 'リャ', romaji: 'rya' }, { main: 'りゅ', sub: 'リュ', romaji: 'ryu' }, { main: 'りょ', sub: 'リョ', romaji: 'ryo' }, { main: '', romaji: '' }, { main: '', romaji: '' }
+    ]},
+    { row: 'ぎゃ行', chars: [
+      { main: 'ぎゃ', sub: 'ギャ', romaji: 'gya' }, { main: 'ぎゅ', sub: 'ギュ', romaji: 'gyu' }, { main: 'ぎょ', sub: 'ギョ', romaji: 'gyo' }, { main: '', romaji: '' }, { main: '', romaji: '' }
+    ]},
+    { row: 'じゃ行', chars: [
+      { main: 'じゃ', sub: 'ジャ', romaji: 'ja' }, { main: 'じゅ', sub: 'ジュ', romaji: 'ju' }, { main: 'じょ', sub: 'ジョ', romaji: 'jo' }, { main: '', romaji: '' }, { main: '', romaji: '' }
+    ]},
+    { row: 'びゃ行', chars: [
+      { main: 'びゃ', sub: 'ビャ', romaji: 'bya' }, { main: 'びゅ', sub: 'ビュ', romaji: 'byu' }, { main: 'びょ', sub: 'ビョ', romaji: 'byo' }, { main: '', romaji: '' }, { main: '', romaji: '' }
+    ]},
+    { row: 'ぴゃ行', chars: [
+      { main: 'ぴゃ', sub: 'ピャ', romaji: 'pya' }, { main: 'ぴゅ', sub: 'ピュ', romaji: 'pyu' }, { main: 'ぴょ', sub: 'ピョ', romaji: 'pyo' }, { main: '', romaji: '' }, { main: '', romaji: '' }
+    ]}
+  ]
+};
+
+// 平假名/片假名对照
+const hiraToKata = {};
+const gH = gojuon.hiragana, gK = gojuon.katakana;
+for (let i = 0; i < gH.length; i++) {
+  for (let j = 0; j < gH[i].chars.length; j++) {
+    if (gH[i].chars[j].main && gK[i].chars[j].main) {
+      hiraToKata[gH[i].chars[j].main] = gK[i].chars[j].main;
+    }
+  }
+}
+
+let currentType = 'hiragana';
+let currentVoice = 'google_female';
+let speedLevel = 0; // 0=正常 1=慢速
+let autoPlaying = false;
+let autoPlayIndex = -1;
+let allCurrentCards = [];
+
+// 语音源配置
+const voiceSources = {
+  google_female: { name: 'Google 女声', getTtsUrl: (text, slow) => {
+    const speed = slow ? 0.3 : 1;
+    return `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(text)}&tl=ja&client=tw-ob&ttsspeed=${speed}`;
+  }},
+  google_male: { name: 'Google 男声', getTtsUrl: (text, slow) => {
+    const speed = slow ? 0.3 : 1;
+    return `https://translate.googleapis.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(text)}&tl=ja&client=gtx&ttsspeed=${speed}`;
+  }}
+};
+
+function switchVoice(val) {
+  currentVoice = val;
+  // 同时加载系统本地语音选项
+  loadLocalVoices();
+}
+
+// 检测并添加系统本地日语语音
+function loadLocalVoices() {
+  if (!window.speechSynthesis) return;
+  const voices = speechSynthesis.getVoices();
+  const jaVoices = voices.filter(v => v.lang.startsWith('ja'));
+  const select = document.getElementById('voiceSelect');
+
+  // 保留在线语音选项，移除旧的本地选项
+  while (select.options.length > 2) select.remove(2);
+
+  jaVoices.forEach((v, i) => {
+    const opt = document.createElement('option');
+    opt.value = 'local_' + i;
+    const label = v.name.replace(/Microsoft |Google |Apple /g, '');
+    opt.textContent = `本地: ${label}`;
+    select.appendChild(opt);
+  });
+
+  if (jaVoices.length > 0) {
+    document.getElementById('voiceStatus').textContent = `在线语音 + ${jaVoices.length} 个本地语音可用`;
+  }
+}
+
+if (window.speechSynthesis) {
+  speechSynthesis.onvoiceschanged = loadLocalVoices;
+  loadLocalVoices();
+}
+
+function toggleSpeed() {
+  speedLevel = (speedLevel + 1) % 2;
+  const labels = ['语速: 正常', '语速: 慢速'];
+  document.getElementById('btnSpeed').textContent = labels[speedLevel];
+}
+
+// 发音 - 返回 Promise
+function speak(text) {
+  if (!text) return Promise.resolve();
+
+  // 本地语音
+  if (currentVoice.startsWith('local_')) {
+    return speakLocal(text);
+  }
+
+  // 在线语音（Google TTS Audio）
+  return speakOnline(text);
+}
+
+function speakOnline(text) {
+  return new Promise((resolve, reject) => {
+    const source = voiceSources[currentVoice] || voiceSources.google_female;
+    const url = source.getTtsUrl(text, speedLevel === 1);
+
+    // 复用或创建 audio 元素
+    if (!globalAudio) {
+      globalAudio = new Audio();
+    }
+    const audio = globalAudio;
+
+    // 停止之前的播放
+    audio.pause();
+    audio.currentTime = 0;
+
+    audio.src = url;
+    audio.onended = resolve;
+    audio.onerror = () => {
+      // 在线失败，尝试本地语音
+      console.log('在线语音失败，尝试本地语音');
+      speakLocal(text).then(resolve).catch(reject);
+    };
+
+    const playPromise = audio.play();
+    if (playPromise) {
+      playPromise.catch(() => {
+        // play() 被阻止，尝试本地语音
+        speakLocal(text).then(resolve).catch(reject);
+      });
+    }
+  });
+}
+
+function speakLocal(text) {
+  return new Promise((resolve) => {
+    if (!window.speechSynthesis) { resolve(); return; }
+
+    speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'ja-JP';
+    utter.rate = speedLevel === 1 ? 0.6 : 1;
+
+    // 如果指定了本地语音索引
+    if (currentVoice.startsWith('local_')) {
+      const idx = parseInt(currentVoice.split('_')[1]);
+      const voices = speechSynthesis.getVoices();
+      const jaVoices = voices.filter(v => v.lang.startsWith('ja'));
+      if (jaVoices[idx]) utter.voice = jaVoices[idx];
+    }
+
+    utter.onend = resolve;
+    utter.onerror = resolve;
+    speechSynthesis.speak(utter);
+  });
+}
+
+// 切换类型
+function switchType(type) {
+  stopAutoPlay();
+  currentType = type;
+  document.querySelectorAll('.controls button').forEach(b => b.classList.remove('active'));
+  document.getElementById('btn' + type.charAt(0).toUpperCase() + type.slice(1)).classList.add('active');
+  renderChart();
+}
+
+// 渲染表格
+function renderChart() {
+  const chart = document.getElementById('chart');
+  chart.innerHTML = '';
+  allCurrentCards = [];
+
+  const data = gojuon[currentType];
+  data.forEach(group => {
+    // 行标签
+    const label = document.createElement('div');
+    label.className = 'row-label';
+    label.textContent = group.row;
+    chart.appendChild(label);
+
+    group.chars.forEach(ch => {
+      const card = document.createElement('div');
+      card.className = 'kana-card';
+
+      if (!ch.main) {
+        card.classList.add('empty');
+        chart.appendChild(card);
+        return;
+      }
+
+      // 主字符
+      const mainEl = document.createElement('div');
+      mainEl.className = 'main-char';
+      mainEl.textContent = ch.main;
+      card.appendChild(mainEl);
+
+      // 副字符（片假名对照 或 浊音/拗音的片假名）
+      if (currentType === 'hiragana' && hiraToKata[ch.main]) {
+        const subEl = document.createElement('div');
+        subEl.className = 'sub-char';
+        subEl.textContent = hiraToKata[ch.main];
+        card.appendChild(subEl);
+      } else if (ch.sub) {
+        const subEl = document.createElement('div');
+        subEl.className = 'sub-char';
+        subEl.textContent = ch.sub;
+        card.appendChild(subEl);
+      }
+
+      // 罗马字
+      if (ch.romaji) {
+        const romaEl = document.createElement('div');
+        romaEl.className = 'romaji';
+        romaEl.textContent = ch.romaji;
+        card.appendChild(romaEl);
+      }
+
+      card.addEventListener('click', () => {
+        card.classList.add('playing');
+        speak(ch.main).then(() => {
+          card.classList.remove('playing');
+        }).catch(() => {
+          card.classList.remove('playing');
+        });
+      });
+
+      chart.appendChild(card);
+      allCurrentCards.push({ card, text: ch.main });
+    });
+  });
+}
+
+// 自动播放
+function toggleAutoPlay() {
+  if (autoPlaying) {
+    stopAutoPlay();
+  } else {
+    startAutoPlay();
+  }
+}
+
+function startAutoPlay() {
+  autoPlaying = true;
+  autoPlayIndex = 0;
+  document.getElementById('btnAutoPlay').textContent = '⏹ 停止朗读';
+  document.getElementById('btnAutoPlay').classList.add('playing-auto');
+  playNext();
+}
+
+function stopAutoPlay() {
+  autoPlaying = false;
+  autoPlayIndex = -1;
+  if (globalAudio) { globalAudio.pause(); globalAudio.currentTime = 0; }
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  document.getElementById('btnAutoPlay').textContent = '▶ 自动朗读';
+  document.getElementById('btnAutoPlay').classList.remove('playing-auto');
+  document.querySelectorAll('.kana-card.playing').forEach(c => c.classList.remove('playing'));
+}
+
+function playNext() {
+  if (!autoPlaying || autoPlayIndex >= allCurrentCards.length) {
+    stopAutoPlay();
+    return;
+  }
+
+  // 跳过空卡
+  while (autoPlayIndex < allCurrentCards.length && !allCurrentCards[autoPlayIndex].text) {
+    autoPlayIndex++;
+  }
+  if (autoPlayIndex >= allCurrentCards.length) {
+    stopAutoPlay();
+    return;
+  }
+
+  const item = allCurrentCards[autoPlayIndex];
+  item.card.classList.add('playing');
+  item.card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+  speak(item.text).then(() => {
+    if (!autoPlaying) return;
+    item.card.classList.remove('playing');
+    autoPlayIndex++;
+    setTimeout(playNext, 400);
+  }).catch(() => {
+    if (!autoPlaying) return;
+    item.card.classList.remove('playing');
+    autoPlayIndex++;
+    setTimeout(playNext, 400);
+  });
+}
+
+// 初始渲染
+renderChart();
+</script>
+</body>
+</html>
